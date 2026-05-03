@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+
+# 관리자 페이지 크롤링 차단
+Disallow: /admin
+
+# 사이트맵
+Sitemap: https://cleansu.kr/sitemap.xml

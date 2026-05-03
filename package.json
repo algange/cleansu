@@ -1,0 +1,41 @@
+{
+  "name": "cleansu",
+  "private": true,
+  "version": "1.5.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx server.ts",
+    "build": "vite build && esbuild server.ts --platform=node --target=node20 --outfile=dist/server.cjs --bundle --external:express --external:vite",
+    "preview": "vite preview",
+    "start": "node dist/server.cjs",
+    "lint": "tsc --noEmit",
+    "sitemap": "node scripts/generate-sitemap.mjs"
+  },
+  "dependencies": {
+    "@google/genai": "^1.29.0",
+    "@supabase/supabase-js": "^2.104.1",
+    "@tailwindcss/vite": "^4.1.14",
+    "@vitejs/plugin-react": "^5.0.4",
+    "express": "^4.21.2",
+    "heic2any": "^0.0.4",
+    "lucide-react": "^0.546.0",
+    "motion": "^12.23.24",
+    "react": "^19.0.0",
+    "react-daum-postcode": "^4.0.0",
+    "react-dom": "^19.0.0",
+    "react-helmet-async": "^3.0.0",
+    "react-kakao-maps-sdk": "^1.2.1",
+    "react-router-dom": "^7.14.2",
+    "solapi": "^6.0.1",
+    "tailwindcss": "^4.1.14",
+    "vite": "^6.2.0"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.14.0",
+    "esbuild": "^0.28.0",
+    "kakao.maps.d.ts": "^0.1.40",
+    "tsx": "^4.21.0",
+    "typescript": "~5.8.2"
+  }
+}
