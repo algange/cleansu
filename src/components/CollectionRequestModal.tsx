@@ -27,6 +27,7 @@ export default function CollectionRequestModal({ isOpen, onClose, session, profi
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [address, setAddress] = useState('');
+  const [detailAddress, setDetailAddress] = useState('');
   const [details, setDetails] = useState('');
   const [quantity, setQuantity] = useState('');
   const [images, setImages] = useState<File[]>([]);
@@ -41,7 +42,14 @@ export default function CollectionRequestModal({ isOpen, onClose, session, profi
     if (profile && isOpen) {
       setCustomerName(profile.full_name || session?.user?.user_metadata?.full_name || '');
       setCustomerPhone(profile.phone || '');
-      setAddress(profile.default_address || '');
+      const saved = profile.default_address || '';
+      const splitIdx = saved.lastIndexOf('|');
+      if (splitIdx !== -1) {
+        setAddress(saved.slice(0, splitIdx));
+        setDetailAddress(saved.slice(splitIdx + 1));
+      } else {
+        setAddress(saved);
+      }
     }
   }, [profile, isOpen, session]);
 
@@ -51,6 +59,7 @@ export default function CollectionRequestModal({ isOpen, onClose, session, profi
       setImages([]);
       setImagePreviews([]);
       setMatchedAdvertiser(null);
+      setDetailAddress('');
     }
   }, [isOpen]);
 
@@ -137,12 +146,13 @@ export default function CollectionRequestModal({ isOpen, onClose, session, profi
       const imageUrls = await uploadImages();
       const matched = await findMatchingAdvertiser(address);
 
+      const fullAddress = detailAddress ? `${address} ${detailAddress}` : address;
       const { error } = await supabase.from('collection_requests').insert({
         user_id: session.user.id,
         advertiser_id: matched?.id || null,
         customer_name: customerName,
         customer_phone: customerPhone,
-        address: address,
+        address: fullAddress,
         details: `${quantity ? `[수량: ${quantity}] ` : ''}${details}`,
         images: imageUrls,
         status: matched ? 'MATCHED' : 'PENDING'
@@ -244,10 +254,11 @@ export default function CollectionRequestModal({ isOpen, onClose, session, profi
                   </div>
                   <div>
                     <label className="text-sm font-bold text-gray-700 mb-1.5 flex items-center gap-1.5"><MapPin size={14} className="text-gray-400" /> 수거 주소 <span className="text-red-400">*</span></label>
-                    <div className="flex gap-2">
+                    <div className="flex gap-2 mb-2">
                       <input type="text" value={address} readOnly placeholder="주소 검색" className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm outline-none" />
                       <button type="button" onClick={handleAddressSearch} className="bg-gray-800 text-white px-3 py-2.5 rounded-xl text-xs font-bold hover:bg-gray-900 transition-colors whitespace-nowrap">검색</button>
                     </div>
+                    <input type="text" value={detailAddress} onChange={e => setDetailAddress(e.target.value)} placeholder="상세주소 (동/호수, 건물명 등)" className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
                   </div>
                   <div>
                     <label className="text-sm font-bold text-gray-700 mb-1.5 block">요청 사항 (선택)</label>

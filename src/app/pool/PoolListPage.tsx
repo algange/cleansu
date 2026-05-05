@@ -13,6 +13,7 @@ import { motion } from 'motion/react';
 import PoolJoinModal from './PoolJoinModal';
 import AdBanner from '../../components/AdBanner';
 
+
 interface Pool {
   id: string;
   business_name: string;
@@ -68,7 +69,7 @@ export default function PoolListPage() {
   const filtered = filterDistrict === '전체' ? pools : pools.filter(p => p.district === filterDistrict);
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="bg-gray-50">
       <Helmet>
         <title>동네 공동 수거 — 우리 동네 헌옷 함께 모으기 | 클린수거함</title>
         <meta name="description" content="혼자서는 수거 기준량이 안 될 때, 이웃과 함께 모아서 무료 방문 수거를 신청하세요." />
@@ -298,6 +299,7 @@ export default function PoolListPage() {
           onSuccess={() => { setSelectedPool(null); fetchPools(); }}
         />
       )}
+
     </div>
   );
 }

@@ -4,6 +4,8 @@ import { Helmet } from 'react-helmet-async';
 import { supabase } from '../../lib/supabase';
 import { MapPin, Navigation, ArrowLeft, Truck, Info, ChevronRight, Clock, Recycle } from 'lucide-react';
 import AdBanner from '../../components/AdBanner';
+import { REGIONS } from '../../lib/regions';
+
 
 interface ClothingBin {
   id: number;
@@ -24,13 +26,24 @@ const REGION_CONTENT: Record<string, { tip: string; schedule: string; caution: s
 };
 
 function getNearby(city: string, district: string) {
-  const map: Record<string, string[]> = {
-    강남구:['서초구','송파구','강동구'], 서초구:['강남구','동작구','관악구'], 마포구:['서대문구','은평구','용산구'],
-    송파구:['강동구','강남구','광진구'], 용산구:['종로구','마포구','중구'], 종로구:['중구','성북구','용산구'],
-    성동구:['광진구','중구','동대문구'], 광진구:['성동구','송파구','중랑구'], 노원구:['도봉구','강북구','중랑구'],
-    강서구:['양천구','구로구','영등포구'], 영등포구:['강서구','동작구','구로구'], 관악구:['동작구','서초구','금천구'],
-  };
-  return (map[district] || ['강남구','서초구','마포구']).map(d => ({ city, district: d }));
+  const group = REGIONS.find(r => r.city === city);
+  if (!group) return [];
+
+  const districts = group.districts as readonly string[];
+  const idx = districts.indexOf(district);
+
+  // 현재 구/시 제외하고 앞뒤 인접 지역 우선, 부족하면 나머지에서 채움
+  const adjacent: string[] = [];
+  if (idx > 0)                     adjacent.push(districts[idx - 1]);
+  if (idx < districts.length - 1)  adjacent.push(districts[idx + 1]);
+  if (idx > 1)                     adjacent.push(districts[idx - 2]);
+  if (idx < districts.length - 2)  adjacent.push(districts[idx + 2]);
+
+  // 4개 미만이면 같은 시도 내 다른 지역으로 보충
+  const extra = districts.filter(d => d !== district && !adjacent.includes(d));
+  const result = [...adjacent, ...extra].slice(0, 4);
+
+  return result.map(d => ({ city, district: d }));
 }
 
 export default function RegionPage() {
@@ -57,7 +70,7 @@ export default function RegionPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="bg-gray-50">
       <Helmet>
         <title>{title} | 클린수거함</title>
         <meta name="description" content={desc} />
@@ -157,15 +170,25 @@ export default function RegionPage() {
         </section>
 
         {/* 인근 지역 */}
-        <section>
-          <h2 className="text-base font-bold text-gray-900 mb-2">인근 지역 의류수거함</h2>
-          <p className="text-sm text-gray-500 mb-3">{content.nearby} 지역 수거함도 함께 이용할 수 있습니다.</p>
-          <div className="flex flex-wrap gap-2">
-            {getNearby(C, D).map(({ city: nc, district: nd }) => (
-              <Link key={nd} to={`/bins/${encodeURIComponent(nc)}/${encodeURIComponent(nd)}`} className="text-sm text-blue-600 bg-blue-50 hover:bg-blue-100 border border-blue-100 px-3 py-1.5 rounded-lg font-medium transition-colors">{nd}</Link>
-            ))}
-          </div>
-        </section>
+        {(() => {
+          const nearby = getNearby(C, D);
+          if (!nearby.length) return null;
+          return (
+            <section>
+              <h2 className="text-base font-bold text-gray-900 mb-2">인근 지역 의류수거함</h2>
+              <p className="text-sm text-gray-500 mb-3">{C} 내 인근 {D} 주변 지역 수거함도 이용할 수 있습니다.</p>
+              <div className="flex flex-wrap gap-2">
+                {nearby.map(({ city: nc, district: nd }) => (
+                  <Link key={nd}
+                    to={`/bins/${encodeURIComponent(nc)}/${encodeURIComponent(nd)}`}
+                    className="text-sm text-blue-600 bg-blue-50 hover:bg-blue-100 border border-blue-100 px-3 py-1.5 rounded-lg font-medium transition-colors">
+                    {nd}
+                  </Link>
+                ))}
+              </div>
+            </section>
+          );
+        })()}
 
         {/* 가이드 링크 */}
         <section className="bg-gray-100 rounded-2xl p-4">
@@ -187,14 +210,8 @@ export default function RegionPage() {
         {/* 광고 3 */}
         <AdBanner slot="region-bottom" format="auto" />
 
-        <footer className="text-center text-xs text-gray-400 pt-2 space-x-3">
-          <Link to="/privacy" className="hover:text-gray-600">개인정보처리방침</Link>
-          <span>·</span>
-          <Link to="/terms" className="hover:text-gray-600">이용약관</Link>
-          <span>·</span>
-          <Link to="/" className="hover:text-gray-600">지도 홈</Link>
-        </footer>
       </main>
+
     </div>
   );
 }

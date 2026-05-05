@@ -63,11 +63,18 @@ export default function PoolAdvertiserPage() {
     supabase.auth.getSession().then(async ({ data }) => {
       setSession(data.session);
       if (data.session) {
-        const { data: adv } = await supabase
-          .from('advertiser')
-          .select('*')
-          .eq('user_id', data.session.user.id)
-          .single();
+        const email = data.session.user.email || '';
+        const userId = data.session.user.id;
+
+        let adv = null;
+        if (email) {
+          const { data: d } = await supabase.from('advertiser').select('*').eq('owner_email', email).maybeSingle();
+          adv = d;
+        }
+        if (!adv) {
+          const { data: d } = await supabase.from('advertiser').select('*').eq('user_id', userId).maybeSingle();
+          adv = d;
+        }
         setAdvertiser(adv);
         if (adv) fetchPools(adv.id);
       }

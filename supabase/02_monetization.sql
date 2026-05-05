@@ -70,17 +70,20 @@ END $$;
 ALTER TABLE public.collection_requests ENABLE ROW LEVEL SECURITY;
 
 -- 본인 신청 조회
-CREATE POLICY IF NOT EXISTS "Users can view own requests"
+DROP POLICY IF EXISTS "Users can view own requests" ON public.collection_requests;
+CREATE POLICY "Users can view own requests"
   ON public.collection_requests FOR SELECT
   USING (auth.uid() = user_id);
 
 -- 누구나 신청 가능 (로그인 필수)
-CREATE POLICY IF NOT EXISTS "Authenticated users can insert requests"
+DROP POLICY IF EXISTS "Authenticated users can insert requests" ON public.collection_requests;
+CREATE POLICY "Authenticated users can insert requests"
   ON public.collection_requests FOR INSERT
   WITH CHECK (auth.uid() = user_id);
 
 -- 광고주는 자신에게 매칭된 신청 조회 가능
-CREATE POLICY IF NOT EXISTS "Advertisers can view matched requests"
+DROP POLICY IF EXISTS "Advertisers can view matched requests" ON public.collection_requests;
+CREATE POLICY "Advertisers can view matched requests"
   ON public.collection_requests FOR SELECT
   USING (
     advertiser_id IN (

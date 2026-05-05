@@ -12,6 +12,7 @@ import { Helmet } from 'react-helmet-async';
 import { ArrowLeft, Bell, BellOff, Share2, ChevronRight, CheckCircle } from 'lucide-react';
 import AdBanner from '../../components/AdBanner';
 
+
 // 지역별 분리수거 요일 데이터 (실제 운영 시 공공데이터 API 연동 권장)
 const SCHEDULE_DATA: Record<string, {
   plastic: string[];   // 플라스틱·비닐
@@ -86,7 +87,7 @@ export default function CalendarPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="bg-gray-50">
       <Helmet>
         <title>{title} | 클린수거함</title>
         <meta name="description" content={desc} />
@@ -215,11 +216,6 @@ export default function CalendarPage() {
 
         <AdBanner slot="calendar-bottom" format="auto" />
 
-        <footer className="text-center text-xs text-gray-400 pt-2 space-x-3">
-          <Link to="/privacy" className="hover:text-gray-600">개인정보처리방침</Link>
-          <span>·</span>
-          <Link to="/terms" className="hover:text-gray-600">이용약관</Link>
-        </footer>
       </main>
 
       {shareToast && (
@@ -227,6 +223,7 @@ export default function CalendarPage() {
           클립보드에 복사됐어요!
         </div>
       )}
+
     </div>
   );
 }

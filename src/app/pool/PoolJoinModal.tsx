@@ -9,6 +9,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { supabase } from '../../lib/supabase';
 import { useDaumPostcodePopup } from 'react-daum-postcode';
 import { notifyCollectionConfirm } from '../../lib/kakaoNotify';
+import { awardPoints } from '../../lib/ecoPoints';
 
 interface Pool {
   id: string;
@@ -41,6 +42,7 @@ export default function PoolJoinModal({ pool, session, onClose, onSuccess }: Pro
   const [name, setName] = useState(session?.user?.user_metadata?.full_name || '');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
+  const [detailAddress, setDetailAddress] = useState('');
   const [quantityKg, setQuantityKg] = useState<number | null>(null);
   const [note, setNote] = useState('');
   const [images, setImages] = useState<File[]>([]);
@@ -81,6 +83,8 @@ export default function PoolJoinModal({ pool, session, onClose, onSuccess }: Pro
     setIsSubmitting(true);
 
     try {
+      const fullAddress = detailAddress ? `${address} ${detailAddress}` : address;
+
       // 이미지 업로드
       const urls: string[] = [];
       for (const file of images) {
@@ -98,7 +102,7 @@ export default function PoolJoinModal({ pool, session, onClose, onSuccess }: Pro
         user_id:     session.user.id,
         name,
         phone,
-        address,
+        address: fullAddress,
         quantity_kg: quantityKg,
         note,
         images:      urls,
@@ -124,10 +128,11 @@ export default function PoolJoinModal({ pool, session, onClose, onSuccess }: Pro
         requestId: `POOL-${pool.id.slice(0, 8).toUpperCase()}`,
         advertiserName: pool.business_name,
         advertiserPhone: '업체 확정 후 안내',
-        address,
+        address: fullAddress,
       }).catch(() => {/* 알림 실패 무시 */});
 
       setDone(true);
+      awardPoints(session.user.id, 'pool_join', pool.id).catch(() => {});
     } catch (err: any) {
       alert(err.message || '참여 신청 중 오류가 발생했습니다.');
     } finally {
@@ -241,12 +246,13 @@ export default function PoolJoinModal({ pool, session, onClose, onSuccess }: Pro
                   <label className="text-sm font-bold text-gray-700 mb-1.5 flex items-center gap-1.5">
                     <MapPin size={13} className="text-gray-400" /> 수거 주소 <span className="text-red-400">*</span>
                   </label>
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 mb-2">
                     <input value={address} readOnly placeholder="주소 검색" className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm outline-none" />
                     <button type="button" onClick={handleAddressSearch} className="bg-gray-800 text-white px-3 py-2.5 rounded-xl text-xs font-bold hover:bg-gray-900 transition-colors whitespace-nowrap">
                       검색
                     </button>
                   </div>
+                  <input value={detailAddress} onChange={e => setDetailAddress(e.target.value)} placeholder="상세주소 (동/호수, 건물명 등)" className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-emerald-500" />
                   <p className="text-[11px] text-gray-400 mt-1">* {pool.district} 내 주소만 입력 가능합니다.</p>
                 </div>
 

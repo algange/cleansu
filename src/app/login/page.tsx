@@ -19,16 +19,32 @@ export default function LoginPage() {
 
     // 2. 파트너(수거 업체) 체크
     try {
-      const { data: advertiser } = await supabase
-        .from('advertiser')
-        .select('id')
-        .eq('owner_phone', session.user.phone || session.user.email || '')
-        .maybeSingle();
+      const email = session.user.email || '';
+      const phone = session.user.phone || '';
+
+      let advertiser = null;
+
+      if (email) {
+        const { data } = await supabase
+          .from('advertiser')
+          .select('id')
+          .eq('owner_email', email)
+          .maybeSingle();
+        advertiser = data;
+      }
+
+      if (!advertiser && phone) {
+        const { data } = await supabase
+          .from('advertiser')
+          .select('id')
+          .eq('owner_phone', phone)
+          .maybeSingle();
+        advertiser = data;
+      }
 
       if (advertiser) {
         navigate('/partner/dashboard');
       } else {
-        // 일반 사용자 혹은 매핑된 업체가 없는 경우
         navigate('/');
       }
     } catch (err) {

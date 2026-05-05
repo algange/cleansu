@@ -57,10 +57,12 @@ $$;
 ALTER TABLE public.notification_logs     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notification_settings ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY IF NOT EXISTS "Users view own logs"
+DROP POLICY IF EXISTS "Users view own logs" ON public.notification_logs;
+CREATE POLICY "Users view own logs"
   ON public.notification_logs FOR SELECT USING (auth.uid() = user_id);
 
-CREATE POLICY IF NOT EXISTS "Users manage own settings"
+DROP POLICY IF EXISTS "Users manage own settings" ON public.notification_settings;
+CREATE POLICY "Users manage own settings"
   ON public.notification_settings FOR ALL USING (auth.uid() = user_id);
 
 -- ================================================================

@@ -6,12 +6,16 @@
  * - 구글 "분리수거 퀴즈" 검색 유입
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { Link } from 'react-router-dom';
 import { CheckCircle, XCircle, Share2, RotateCcw, ArrowRight, Trophy } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import AdBanner from '../../components/AdBanner';
+import EcoPointToast from '../../components/EcoPointToast';
+import { awardPoints } from '../../lib/ecoPoints';
+import { supabase } from '../../lib/supabase';
+
 
 interface Question {
   q: string;
@@ -109,6 +113,7 @@ export default function QuizPage() {
   const [wrongItems, setWrongItems] = useState<number[]>([]);
   const [done, setDone] = useState(false);
   const [shareToast, setShareToast] = useState(false);
+  const [ecoToast, setEcoToast] = useState<{ points: number; label: string } | null>(null);
 
   const q = QUESTIONS[current];
   const pct = Math.round((score / QUESTIONS.length) * 100);
@@ -125,9 +130,14 @@ export default function QuizPage() {
     }
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (current + 1 >= QUESTIONS.length) {
       setDone(true);
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session) {
+        const r = await awardPoints(session.user.id, 'quiz_complete');
+        setEcoToast({ points: r.points, label: '퀴즈 완료' });
+      }
     } else {
       setCurrent(c => c + 1);
       setSelected(null);
@@ -150,7 +160,7 @@ export default function QuizPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="bg-gray-50">
       <Helmet>
         <title>분리수거 퀴즈 — 내 분리수거 실력은? | 클린수거함</title>
         <meta name="description" content="10문제로 알아보는 분리수거 지식 테스트. 청바지·배달용기·솜이불·화장품 공병 올바른 배출법을 퀴즈로 배워보세요." />
@@ -299,6 +309,10 @@ export default function QuizPage() {
           클립보드에 복사됐어요!
         </div>
       )}
+      {ecoToast && (
+        <EcoPointToast points={ecoToast.points} label={ecoToast.label} onDone={() => setEcoToast(null)} />
+      )}
+
     </div>
   );
 }

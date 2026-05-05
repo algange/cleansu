@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 import AdBanner from '../../components/AdBanner';
 
+
 interface GuideLayoutProps {
   title: string;
   description: string;
@@ -28,7 +29,7 @@ export default function GuideLayout({ title, description, category, readTime, ch
   const related = relatedGuides || ALL_GUIDES.filter(g => g.label !== title).slice(0, 4);
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="bg-gray-50">
       <header className="bg-white border-b border-gray-200 sticky top-0 z-10">
         <div className="max-w-2xl mx-auto px-4 h-14 flex items-center gap-3">
           <Link to="/" className="p-2 -ml-2 rounded-full hover:bg-gray-100 text-gray-600"><ArrowLeft size={20} /></Link>
@@ -94,14 +95,8 @@ export default function GuideLayout({ title, description, category, readTime, ch
           </div>
         </section>
 
-        <footer className="text-center text-xs text-gray-400 pt-2 space-x-3">
-          <Link to="/privacy" className="hover:text-gray-600">개인정보처리방침</Link>
-          <span>·</span>
-          <Link to="/terms" className="hover:text-gray-600">이용약관</Link>
-          <span>·</span>
-          <Link to="/" className="hover:text-gray-600">지도 홈</Link>
-        </footer>
       </main>
+
     </div>
   );
 }

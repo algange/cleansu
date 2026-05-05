@@ -2,11 +2,12 @@ import { Helmet } from 'react-helmet-async';
 import { Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 
+
 export default function Privacy() {
   const today = new Date().toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="bg-gray-50">
       <Helmet>
         <title>개인정보처리방침 | 클린수거함</title>
         <meta name="description" content="클린수거함 서비스의 개인정보 수집, 이용, 보관, 파기에 관한 방침을 안내합니다." />
@@ -112,6 +113,7 @@ export default function Privacy() {
           </div>
         </div>
       </main>
+
     </div>
   );
 }

@@ -88,10 +88,46 @@ CREATE TABLE public.user_favorites (
 );
 CREATE INDEX user_favorites_user_id_idx ON public.user_favorites(user_id);
 
--- 데이터베이스 접근 보안 적용 시 주석을 해제하세요.
-
--- RLS 해제 (데이터 업로드를 위해 임시 해제하거나, 모든 작업을 허용하도록 정책 추가)
+-- clothing_bin: 익명 읽기 허용, 쓰기는 비활성화
 ALTER TABLE public.clothing_bin DISABLE ROW LEVEL SECURITY;
--- 만약 RLS를 유지해야 한다면 다음 정책을 추가하여 익명 사용자의 데이터 입력(UPSERT)을 허용하세요.
--- CREATE POLICY "All permissions" ON public.clothing_bin FOR ALL USING (true) WITH CHECK (true);
+
+-- ==========================================
+-- RLS 정책: advertiser
+-- ==========================================
+ALTER TABLE public.advertiser ENABLE ROW LEVEL SECURITY;
+
+-- 누구나 승인된 업체 조회 가능 (지도·매칭용)
+DROP POLICY IF EXISTS "Anyone can read approved advertisers" ON public.advertiser;
+CREATE POLICY "Anyone can read approved advertisers"
+  ON public.advertiser FOR SELECT
+  USING (is_approved = true);
+
+-- 업체 본인은 미승인 상태여도 자기 행 조회 가능 (대시보드용)
+DROP POLICY IF EXISTS "Owner can read own advertiser" ON public.advertiser;
+CREATE POLICY "Owner can read own advertiser"
+  ON public.advertiser FOR SELECT
+  USING (owner_email = auth.jwt()->>'email');
+
+-- 업체 본인만 수정 가능
+DROP POLICY IF EXISTS "Owner can update own advertiser" ON public.advertiser;
+CREATE POLICY "Owner can update own advertiser"
+  ON public.advertiser FOR UPDATE
+  USING (owner_email = auth.jwt()->>'email');
+
+-- 누구나 파트너 신청 가능 (INSERT)
+DROP POLICY IF EXISTS "Anyone can register advertiser" ON public.advertiser;
+CREATE POLICY "Anyone can register advertiser"
+  ON public.advertiser FOR INSERT
+  WITH CHECK (true);
+
+-- 관리자 전체 접근 (이메일 목록으로 관리)
+DROP POLICY IF EXISTS "Admin full access on advertiser" ON public.advertiser;
+CREATE POLICY "Admin full access on advertiser"
+  ON public.advertiser FOR ALL
+  USING (
+    auth.jwt()->>'email' IN (
+      'weonsun.lee@gmail.com',
+      'algange.lee@gmail.com'
+    )
+  );
 

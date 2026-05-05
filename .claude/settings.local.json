@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git remote *)",
+      "Bash(git config *)",
+      "Bash(npx tsc *)",
+      "Bash(iconv -f EUC-KR -t UTF-8 \"C:/Users/weons/Downloads/서울특별시 강남구_의류수거함 위치 현황_20240311.csv\")",
+      "Bash(iconv -f EUC-KR -t UTF-8 \"C:/Users/weons/Downloads/경기도 수원시_의류수거함현황_20260327.csv\")",
+      "Bash(iconv -f EUC-KR -t UTF-8 \"C:/Users/weons/Downloads/경상남도 창원시_의류수거함 _20240314.csv\")",
+      "Bash(iconv -f EUC-KR -t UTF-8 \"C:/Users/weons/Downloads/제주특별자치도 제주시_의류수거함 정보_20250131.csv\")",
+      "Bash(iconv -f EUC-KR -t UTF-8 \"C:/Users/weons/Downloads/강원특별자치도 춘천시_의류수거함 현황_20251117.csv\")",
+      "Bash(iconv -f EUC-KR -t UTF-8 \"C:/Users/weons/Downloads/서울특별시 용산구_재활용 의류수거함  현황_20250701.csv\")",
+      "Bash(cd /tmp)",
+      "Bash(unzip -p \"C:/Users/weons/Downloads/노원구의류수거함동별주소록\\(2025.7.\\).xlsx\" xl/worksheets/sheet1.xml)",
+      "Bash(unzip -l \"C:/Users/weons/Downloads/노원구의류수거함동별주소록\\(2025.7.\\).xlsx\")",
+      "Bash(unzip -p \"C:/Users/weons/Downloads/노원구의류수거함동별주소록\\(2025.7.\\).xlsx\" xl/sharedStrings.xml)",
+      "Bash(grep -v '^$')",
+      "Bash(npm install *)",
+      "Bash(node --env-file=.env.local scripts/import-bins.mjs --dry-run)",
+      "Bash(node --env-file=.env.local scripts/import-bins.mjs --dry-run --no-geo)",
+      "Bash(grep -n \"return\\\\|</div>$\" \"D:\\\\project\\\\cleansu\\\\src\\\\app\\\\partner\\\\AdvertiserSignupPage.tsx\")"
+    ]
+  }
+}

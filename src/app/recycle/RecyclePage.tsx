@@ -17,6 +17,7 @@ import { supabase } from '../../lib/supabase';
 import { CheckCircle, Leaf, Share2, ArrowLeft, ChevronRight, Recycle, Truck } from 'lucide-react';
 import AdBanner from '../../components/AdBanner';
 
+
 interface RecycleResult {
   id: string;
   slug: string;
@@ -107,7 +108,7 @@ export default function RecyclePage() {
   const desc = result ? `${result.item_name}을(를) 올바르게 버리는 방법을 알려드립니다. ${result.disposal_guide.slice(0, 80)}...` : '';
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="bg-gray-50">
       <Helmet>
         <title>{title} | 클린수거함</title>
         <meta name="description" content={desc} />
@@ -256,6 +257,7 @@ export default function RecyclePage() {
           </div>
         )}
       </main>
+
     </div>
   );
 }

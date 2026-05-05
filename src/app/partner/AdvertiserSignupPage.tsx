@@ -16,6 +16,8 @@ import {
   Star, Zap, Shield, BarChart2, ArrowRight, X
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { formatPhoneNumber } from '../../lib/formatPhone';
+
 import { motion } from 'motion/react';
 
 type SignupStep = 'info' | 'areas' | 'plan' | 'done';
@@ -160,7 +162,7 @@ export default function PartnerPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="bg-gray-50">
       <Helmet>
         <title>수거 업체 파트너 등록 | 클린수거함</title>
         <meta name="description" content="클린수거함 파트너 업체로 등록하면 지역 사용자와 직접 매칭됩니다. 월 49,000원으로 무제한 매칭 신청을 받으세요." />
@@ -391,14 +393,21 @@ export default function PartnerPage() {
               {step === 'info' && (
                 <div className="space-y-3">
                   {[
-                    { label: '업체명', icon: Building2, value: businessName, set: setBusinessName, placeholder: '예: 강남환경수거', required: true },
-                    { label: '담당자명', icon: User, value: ownerName, set: setOwnerName, placeholder: '홍길동', required: false },
-                    { label: '담당자 연락처', icon: Phone, value: ownerPhone, set: setOwnerPhone, placeholder: '010-0000-0000', required: true },
-                    { label: '고객 수거 전화번호', icon: Phone, value: contactPhone, set: setContactPhone, placeholder: '노출될 번호 (없으면 담당자와 동일)', required: false },
-                  ].map(({ label, icon: Icon, value, set, placeholder, required }) => (
+                    { label: '업체명', icon: Building2, value: businessName, onChange: (v: string) => setBusinessName(v), placeholder: '예: 강남환경수거', required: true, isPhone: false },
+                    { label: '담당자명', icon: User, value: ownerName, onChange: (v: string) => setOwnerName(v), placeholder: '홍길동', required: false, isPhone: false },
+                    { label: '담당자 연락처', icon: Phone, value: ownerPhone, onChange: (v: string) => setOwnerPhone(formatPhoneNumber(v)), placeholder: '010-0000-0000', required: true, isPhone: true },
+                    { label: '고객 수거 전화번호', icon: Phone, value: contactPhone, onChange: (v: string) => setContactPhone(formatPhoneNumber(v)), placeholder: '노출될 번호 (없으면 담당자와 동일)', required: false, isPhone: true },
+                  ].map(({ label, icon: Icon, value, onChange, placeholder, required, isPhone }) => (
                     <div key={label}>
                       <label className="text-xs font-bold text-gray-600 mb-1 block">{label} {required && <span className="text-red-400">*</span>}</label>
-                      <input value={value} onChange={e => set(e.target.value)} placeholder={placeholder} className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-emerald-400" />
+                      <input
+                        type={isPhone ? 'tel' : 'text'}
+                        value={value}
+                        onChange={e => onChange(e.target.value)}
+                        placeholder={placeholder}
+                        maxLength={isPhone ? 13 : undefined}
+                        className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-emerald-400"
+                      />
                     </div>
                   ))}
                   <div>
@@ -536,6 +545,7 @@ export default function PartnerPage() {
           </motion.div>
         </div>
       )}
+
     </div>
   );
 }

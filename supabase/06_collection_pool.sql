@@ -115,35 +115,41 @@ ALTER TABLE public.collection_pools    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pool_participants   ENABLE ROW LEVEL SECURITY;
 
 -- 풀은 누구나 조회 가능
-CREATE POLICY IF NOT EXISTS "Anyone can view open pools"
+DROP POLICY IF EXISTS "Anyone can view open pools" ON public.collection_pools;
+CREATE POLICY "Anyone can view open pools"
   ON public.collection_pools FOR SELECT USING (true);
 
 -- 광고주만 풀 생성
-CREATE POLICY IF NOT EXISTS "Advertisers can create pools"
+DROP POLICY IF EXISTS "Advertisers can create pools" ON public.collection_pools;
+CREATE POLICY "Advertisers can create pools"
   ON public.collection_pools FOR INSERT
   WITH CHECK (
     advertiser_id IN (SELECT id FROM public.advertiser WHERE user_id = auth.uid())
   );
 
 -- 광고주 본인만 풀 수정
-CREATE POLICY IF NOT EXISTS "Advertisers can update own pools"
+DROP POLICY IF EXISTS "Advertisers can update own pools" ON public.collection_pools;
+CREATE POLICY "Advertisers can update own pools"
   ON public.collection_pools FOR UPDATE
   USING (
     advertiser_id IN (SELECT id FROM public.advertiser WHERE user_id = auth.uid())
   );
 
 -- 참여는 로그인 사용자만
-CREATE POLICY IF NOT EXISTS "Users can join pools"
+DROP POLICY IF EXISTS "Users can join pools" ON public.pool_participants;
+CREATE POLICY "Users can join pools"
   ON public.pool_participants FOR INSERT
   WITH CHECK (auth.uid() = user_id);
 
 -- 본인 참여 내역만 조회
-CREATE POLICY IF NOT EXISTS "Users view own participation"
+DROP POLICY IF EXISTS "Users view own participation" ON public.pool_participants;
+CREATE POLICY "Users view own participation"
   ON public.pool_participants FOR SELECT
   USING (auth.uid() = user_id);
 
 -- 풀 소유 업체는 참여자 전체 조회 가능
-CREATE POLICY IF NOT EXISTS "Advertisers view their pool participants"
+DROP POLICY IF EXISTS "Advertisers view their pool participants" ON public.pool_participants;
+CREATE POLICY "Advertisers view their pool participants"
   ON public.pool_participants FOR SELECT
   USING (
     pool_id IN (

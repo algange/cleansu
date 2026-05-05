@@ -107,7 +107,7 @@ export default function SupportChat() {
               initial={{ opacity: 0, y: 8, scale: 0.9 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 8, scale: 0.9 }}
-              className="bg-white rounded-2xl shadow-lg border border-gray-100 px-3 py-2 text-xs text-gray-600 font-medium pointer-events-none"
+              className="bg-white rounded-2xl shadow-lg border border-gray-100 px-3 py-2 text-xs text-gray-600 font-medium pointer-events-none select-none cursor-default"
             >
               무엇이든 물어보세요 👋
             </motion.div>

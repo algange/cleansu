@@ -14,6 +14,28 @@ import AdBanner from './AdBanner';
 import ProfileModal from './ProfileModal';
 import CollectionRequestModal from './CollectionRequestModal';
 import MapHeader from './MapHeader';
+import EcoPointToast from './EcoPointToast';
+import { awardPoints, checkAndAwardFirstLogin, checkStreakBonus } from '../lib/ecoPoints';
+
+// 상태별 마커 SVG (data URI)
+const STATUS_CONFIG = {
+  NORMAL:  { color: '#16a34a', label: '수거 가능',  emoji: '🟢' },
+  FULL:    { color: '#f59e0b', label: '가득 참',    emoji: '🟡' },
+  REMOVED: { color: '#ef4444', label: '철거/파손',  emoji: '🔴' },
+} as const;
+
+function markerImage(status: string) {
+  const color = STATUS_CONFIG[status as keyof typeof STATUS_CONFIG]?.color ?? STATUS_CONFIG.NORMAL.color;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="36" viewBox="0 0 28 36">
+    <path d="M14 0C6.268 0 0 6.268 0 14c0 9.333 14 22 14 22S28 23.333 28 14C28 6.268 21.732 0 14 0z" fill="${color}"/>
+    <circle cx="14" cy="14" r="7" fill="white" opacity="0.9"/>
+  </svg>`;
+  return {
+    src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
+    size: { width: 28, height: 36 },
+    options: { offset: { x: 14, y: 36 } },
+  };
+}
 
 function MapUI({ kakaoApiKey }: { kakaoApiKey: string }) {
   const [showAiScanner, setShowAiScanner] = useState(false);
@@ -105,6 +127,8 @@ function MapUI({ kakaoApiKey }: { kakaoApiKey: string }) {
   const [loadingSession, setLoadingSession] = useState(true);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [advertiser, setAdvertiser] = useState<{ id: string; business_name: string; tier: string } | null>(null);
+  const [ecoToast, setEcoToast] = useState<{ points: number; label: string } | null>(null);
 
   const navigate = useNavigate();
 
@@ -137,35 +161,42 @@ function MapUI({ kakaoApiKey }: { kakaoApiKey: string }) {
     if (!registerCenter) return;
     
     if (!registerAddress) {
-      setRegisterErrorMsg('주소 검색을 통해 수거지 주소를 입력해주세요.');
+      setRegisterErrorMsg('위치를 지도에서 선택하거나 주소를 검색해주세요.');
       return;
     }
-    if (!registerDetailAddress) {
-      setRegisterErrorMsg('상세 주소를 입력해주세요.');
-      return;
-    }
-    
+
     try {
+      const CITY_MAP: Record<string, string> = {
+        '서울특별시': '서울', '경기도': '경기', '부산광역시': '부산',
+        '인천광역시': '인천', '대구광역시': '대구', '대전광역시': '대전',
+        '광주광역시': '광주', '울산광역시': '울산', '강원특별자치도': '강원',
+        '경상남도': '경남', '경상북도': '경북', '전라남도': '전남',
+        '전북특별자치도': '전북', '충청남도': '충남', '충청북도': '충북',
+        '제주특별자치도': '제주',
+      };
       const parts = registerAddress.split(' ');
-      const city = parts[0] || '알수없음';
+      const cityFull = parts[0] || '알수없음';
+      const city = CITY_MAP[cityFull] || cityFull;
       let district = parts[1] || '알수없음';
-      
-      // 구(ex 분당구)가 두 번째에 없는 수원시 권선구 같은 포맷 처리 (단순화: 두세 번째를 합칩니다)
-      if (parts[2] && parts[2].endsWith('구')) {
+      if (parts[2] && /[구시군]$/.test(parts[2])) {
         district = `${parts[1]} ${parts[2]}`;
       }
 
-      const fullAddressString = `${registerAddress} ${registerDetailAddress}`.trim();
+      const fullAddressString = registerDetailAddress
+        ? `${registerAddress} ${registerDetailAddress}`
+        : registerAddress;
 
       const { error } = await supabase.from('clothing_bin').insert({
-        address: fullAddressString,
-        city: city,
-        district: district,
+        address:     fullAddressString,
+        city,
+        district,
         neighborhood: null,
-        lat: registerCenter.lat,
-        lng: registerCenter.lng,
-        org: `${registerType} (제보)`,
-        status: 'NORMAL'
+        lat:         registerCenter.lat,
+        lng:         registerCenter.lng,
+        org:         `${registerType} (제보)`,
+        status:      'NORMAL',
+        is_approved: false,
+        reported_by: session.user.id,
       });
       if (error) {
         console.error(error);
@@ -174,6 +205,11 @@ function MapUI({ kakaoApiKey }: { kakaoApiKey: string }) {
         setRegisterErrorMsg('');
         setShowRegisterForm(false);
         fetchNearbyBins(registerCenter.lat, registerCenter.lng);
+        if (session) {
+          awardPoints(session.user.id, 'bin_report', { district, city }).then(r => {
+            setEcoToast({ points: r.points, label: '수거함 제보' });
+          });
+        }
       }
     } catch(err: any) {
       console.error(err);
@@ -231,6 +267,7 @@ function MapUI({ kakaoApiKey }: { kakaoApiKey: string }) {
         setSession(data.session);
         loadFavorites(data.session.user.id);
         fetchProfile(data.session.user.id);
+        fetchAdvertiser(data.session.user.email || '');
       }
     }).finally(() => {
       setLoadingSession(false);
@@ -241,11 +278,15 @@ function MapUI({ kakaoApiKey }: { kakaoApiKey: string }) {
       if (session) {
         loadFavorites(session.user.id);
         fetchProfile(session.user.id);
+        fetchAdvertiser(session.user.email || '');
         setShowLoginPrompt(false);
+        checkAndAwardFirstLogin(session.user.id);
+        checkStreakBonus(session.user.id);
       }
       else {
         setFavorites(new Set());
         setProfile(null);
+        setAdvertiser(null);
       }
       setLoadingSession(false);
     });
@@ -279,13 +320,27 @@ function MapUI({ kakaoApiKey }: { kakaoApiKey: string }) {
         .select('*')
         .eq('id', userId)
         .single();
-      
+
       if (!error && data) {
         setProfile(data);
-        // 관심 지역이 있으면 지도를 해당 지역으로 이동 고려 (선택 사항)
       }
     } catch (err) {
       console.error('Profile fetch error:', err);
+    }
+  };
+
+  const fetchAdvertiser = async (email: string) => {
+    if (!email) return;
+    try {
+      const { data } = await supabase
+        .from('advertiser')
+        .select('id, business_name, tier')
+        .eq('owner_email', email)
+        .maybeSingle();
+      setAdvertiser(data || null);
+      if (data) navigate('/partner/dashboard');
+    } catch {
+      setAdvertiser(null);
     }
   };
 
@@ -389,6 +444,7 @@ function MapUI({ kakaoApiKey }: { kakaoApiKey: string }) {
       let { data, error } = await supabase
         .from('clothing_bin')
         .select('*')
+        .eq('is_approved', true)
         .gte('lat', lat - latDelta)
         .lte('lat', lat + latDelta)
         .gte('lng', lng - lngDelta)
@@ -396,29 +452,17 @@ function MapUI({ kakaoApiKey }: { kakaoApiKey: string }) {
         .order('id', { ascending: false })
         .limit(300);
 
-      if (error) {
-        console.error("Supabase 데이터 조회 에러:", error.message);
-      }
+      if (error) console.error("Supabase 데이터 조회 에러:", error.message);
 
-      // 만약 반경 내 데이터가 없다면, 위치 정보 오류일 수 있으므로 전체 중 100개를 가져와 봅니다.
       if (!data || data.length === 0) {
-        console.log("No bins found in radius, fetching 100 default bins...");
-        const fallback = await supabase.from('clothing_bin').select('*').limit(100);
+        const fallback = await supabase.from('clothing_bin').select('*').eq('is_approved', true).limit(100);
         data = fallback.data as any[];
       }
 
       if (data && data.length > 0) {
         setBins(data);
-        console.log("Fetched bins count:", data.length);
       } else {
-        // 실제 데이터가 없을 경우 임시 목업 데이터 렌더링
-        console.log("No valid bins found around", lat, lng, "- using mock data");
-        const mockData: ClothingBin[] = [
-          { id: 'mock-1', address: "인근에 검색된 수거함이 없습니다. (목업 데이터 1)", lat: Number(lat) + 0.002, lng: Number(lng) - 0.001, status: "NORMAL", org: "임시 데이터", city: '서울', district: '중구', neighborhood: null },
-          { id: 'mock-2', address: "인근에 검색된 수거함이 없습니다. (목업 데이터 2)", lat: Number(lat) - 0.001, lng: Number(lng) + 0.002, status: "FULL", org: "임시 데이터", city: '서울', district: '중구', neighborhood: null },
-          { id: 'mock-3', address: "인근에 검색된 수거함이 없습니다. (목업 데이터 3)", lat: Number(lat) + 0.003, lng: Number(lng) + 0.003, status: "NORMAL", org: "임시 데이터", city: '서울', district: '중구', neighborhood: null }
-        ];
-        setBins(mockData);
+        setBins([]);
       }
     } catch (error) {
       console.error("데이터 패치 에러:", error);
@@ -470,6 +514,14 @@ function MapUI({ kakaoApiKey }: { kakaoApiKey: string }) {
         onOpenProfile={() => setShowProfileModal(true)}
         onShowLogin={() => setShowLoginPrompt(true)}
         onJumpRecent={jumpToRecentData}
+        advertiser={advertiser}
+        onSearchArea={(lat, lng) => {
+          if (map) {
+            map.setCenter(new window.kakao.maps.LatLng(lat, lng));
+            map.setLevel(4);
+          }
+          fetchNearbyBins(lat, lng);
+        }}
       />
 
       {/* 지도 영역 */}
@@ -570,6 +622,7 @@ function MapUI({ kakaoApiKey }: { kakaoApiKey: string }) {
                     key={bin.id}
                     position={{ lat: Number(bin.lat) || 0, lng: Number(bin.lng) || 0 }}
                     title={bin.address}
+                    image={markerImage(bin.status)}
                     onClick={(marker) => {
                       setSelectedBin(bin);
                       map.panTo(marker.getPosition());
@@ -636,62 +689,81 @@ function MapUI({ kakaoApiKey }: { kakaoApiKey: string }) {
                     <h3 className="text-xl font-bold text-gray-900 mb-5">수거함 정보 입력</h3>
                     
                     <form onSubmit={submitRegisterForm} className="space-y-4">
+
+                      {/* 수거함 종류 선택 */}
                       <div>
-                        <label className="block text-sm font-bold text-gray-700 mb-1.5 ml-1">수거함 종류</label>
-                        <select 
-                           value={registerType}
-                           onChange={(e) => setRegisterType(e.target.value)}
-                           className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-[14px] focus:outline-none focus:ring-2 focus:ring-green-500 appearance-none" 
-                        >
-                           <option value="의류수거함">의류수거함</option>
-                           <option value="폐형광등 수거함">폐형광등 수거함</option>
-                           <option value="폐건전지 수거함">폐건전지 수거함</option>
-                           <option value="일반 쓰레기통">일반 쓰레기통</option>
-                           <option value="재활용 분리수거함">재활용 분리수거함</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-sm font-bold text-gray-700 mb-1.5 ml-1">주소</label>
-                        <div className="flex flex-col gap-2">
-                          <div className="flex gap-2">
-                             <input 
-                                type="text" 
-                                value={registerAddress}
-                                onChange={(e) => setRegisterAddress(e.target.value)}
-                                className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-[14px] focus:outline-none focus:ring-2 focus:ring-green-500" 
-                                required 
-                                placeholder="주소를 검색해주세요"
-                                readOnly
-                             />
-                             <button 
-                               type="button" 
-                               onClick={handleRegisterAddressSearch}
-                               className="shrink-0 bg-gray-800 text-white px-4 py-3 rounded-xl text-[14px] font-bold hover:bg-gray-900 transition-colors cursor-pointer"
-                             >
-                               주소 검색
-                             </button>
-                          </div>
-                          <input 
-                             type="text" 
-                             value={registerDetailAddress}
-                             onChange={(e) => setRegisterDetailAddress(e.target.value)}
-                             className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-[14px] focus:outline-none focus:ring-2 focus:ring-green-500" 
-                             placeholder="나머지 상세주소를 입력해주세요 (선택)"
-                          />
+                        <label className="block text-sm font-bold text-gray-700 mb-2">수거함 종류</label>
+                        <div className="grid grid-cols-2 gap-2">
+                          {[
+                            { value: '의류수거함',      emoji: '🧥', label: '의류수거함' },
+                            { value: '재활용 분리수거함', emoji: '♻️', label: '재활용 분리수거함' },
+                            { value: '폐형광등 수거함',  emoji: '💡', label: '폐형광등' },
+                            { value: '폐건전지 수거함',  emoji: '🔋', label: '폐건전지' },
+                            { value: '의약품 수거함',    emoji: '💊', label: '의약품' },
+                            { value: '일반 쓰레기통',    emoji: '🗑️', label: '일반쓰레기통' },
+                          ].map(({ value, emoji, label }) => (
+                            <button
+                              key={value}
+                              type="button"
+                              onClick={() => setRegisterType(value)}
+                              className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border-2 text-sm font-semibold transition-all text-left ${
+                                registerType === value
+                                  ? 'border-green-500 bg-green-50 text-green-800'
+                                  : 'border-gray-200 bg-gray-50 text-gray-600 hover:border-gray-300'
+                              }`}
+                            >
+                              <span className="text-lg shrink-0">{emoji}</span>
+                              <span className="truncate text-xs">{label}</span>
+                            </button>
+                          ))}
                         </div>
                       </div>
-                      <div className="bg-blue-50/50 p-4 rounded-xl border border-blue-100 flex items-start gap-3 mt-4">
-                        <AlertCircle className="text-blue-500 w-5 h-5 shrink-0 mt-0.5" />
-                        <p className="text-sm text-blue-700 leading-relaxed">
-                          제보해주신 수거함은 공공 수거함 데이터로 추가되며, 확인 후 지도에 즉시 반영됩니다.
+
+                      {/* 주소 */}
+                      <div>
+                        <label className="block text-sm font-bold text-gray-700 mb-1.5">주소</label>
+                        <div className="flex gap-2 mb-2">
+                          <input
+                            type="text"
+                            value={registerAddress}
+                            readOnly
+                            placeholder="지도 핀 위치로 자동 설정됩니다"
+                            className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2.5 text-sm outline-none text-gray-700"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleRegisterAddressSearch}
+                            className="shrink-0 bg-gray-800 text-white px-3 py-2.5 rounded-xl text-xs font-bold hover:bg-gray-900 transition-colors"
+                          >
+                            검색
+                          </button>
+                        </div>
+                        <input
+                          type="text"
+                          value={registerDetailAddress}
+                          onChange={(e) => setRegisterDetailAddress(e.target.value)}
+                          className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-green-500"
+                          placeholder="상세 위치 (예: 아파트 입구, 편의점 옆)"
+                        />
+                      </div>
+
+                      {registerErrorMsg && (
+                        <p className="text-sm text-red-500 font-medium">{registerErrorMsg}</p>
+                      )}
+
+                      <div className="bg-blue-50 p-3 rounded-xl border border-blue-100 flex items-start gap-2">
+                        <AlertCircle className="text-blue-500 w-4 h-4 shrink-0 mt-0.5" />
+                        <p className="text-xs text-blue-700 leading-relaxed">
+                          제보 즉시 지도에 반영되며 에코 포인트 +10P 가 적립됩니다.
                         </p>
                       </div>
-                      
-                      <button 
+
+                      <button
                         type="submit"
-                        className="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3.5 rounded-xl shadow-md transition-all mt-4"
+                        disabled={!registerAddress}
+                        className="w-full bg-green-600 hover:bg-green-700 disabled:bg-gray-300 disabled:text-gray-400 text-white font-bold py-3.5 rounded-xl shadow-md transition-all"
                       >
-                        등록 완료
+                        제보 등록하기
                       </button>
                     </form>
                   </motion.div>
@@ -744,11 +816,10 @@ function MapUI({ kakaoApiKey }: { kakaoApiKey: string }) {
                 </div>
                 
                 <div className="flex gap-2 mb-4">
-                  <span className={`px-2 py-0.5 text-xs font-semibold rounded flex items-center gap-1 ${
-                    selectedBin.status === 'NORMAL' ? 'bg-green-50 text-green-700' : 'bg-yellow-50 text-yellow-700'
-                  }`}>
-                    <span className={`w-1.5 h-1.5 rounded-full ${selectedBin.status === 'NORMAL' ? 'bg-green-500' : 'bg-yellow-500'}`} />
-                    {selectedBin.status === 'NORMAL' ? '수거 가능' : '가득참 주의'}
+                  <span className="px-2 py-0.5 text-xs font-semibold rounded flex items-center gap-1"
+                    style={{ background: `${STATUS_CONFIG[selectedBin.status as keyof typeof STATUS_CONFIG]?.color ?? '#16a34a'}18`, color: STATUS_CONFIG[selectedBin.status as keyof typeof STATUS_CONFIG]?.color ?? '#16a34a' }}>
+                    <span className="w-1.5 h-1.5 rounded-full" style={{ background: STATUS_CONFIG[selectedBin.status as keyof typeof STATUS_CONFIG]?.color ?? '#16a34a' }} />
+                    {STATUS_CONFIG[selectedBin.status as keyof typeof STATUS_CONFIG]?.label ?? '수거 가능'}
                   </span>
                   {selectedBin.org && (
                     <span className="px-2 py-0.5 bg-gray-100 text-gray-600 text-[11px] font-medium rounded">
@@ -783,11 +854,42 @@ function MapUI({ kakaoApiKey }: { kakaoApiKey: string }) {
                   </button>
                 </div>
                 
+                {/* 상태 신고 */}
+                <div className="mb-3">
+                  <p className="text-[11px] text-gray-400 mb-2 font-medium">현재 상태 신고</p>
+                  <div className="flex gap-2">
+                    {(Object.entries(STATUS_CONFIG) as [string, typeof STATUS_CONFIG[keyof typeof STATUS_CONFIG]][]).map(([key, cfg]) => (
+                      <button
+                        key={key}
+                        onClick={async () => {
+                          if (selectedBin.status === key) return;
+                          await supabase.from('clothing_bin').update({ status: key, updated_at: new Date().toISOString() }).eq('id', selectedBin.id);
+                          setSelectedBin({ ...selectedBin, status: key } as any);
+                          setBins(prev => prev.map(b => b.id === selectedBin.id ? { ...b, status: key } : b));
+                          if (session) {
+                            awardPoints(session.user.id, 'status_update').then(r => {
+                              setEcoToast({ points: r.points, label: '상태 업데이트' });
+                            });
+                          }
+                        }}
+                        className={`flex-1 flex items-center justify-center gap-1 py-2 rounded-xl text-[11px] font-bold border transition-all ${
+                          selectedBin.status === key
+                            ? 'text-white border-transparent'
+                            : 'bg-gray-50 border-gray-200 text-gray-600 hover:border-gray-300'
+                        }`}
+                        style={selectedBin.status === key ? { background: cfg.color, borderColor: cfg.color } : {}}
+                      >
+                        {cfg.emoji} {cfg.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 {/* 길찾기 버튼 */}
-                <button 
+                <button
                   onClick={() => {
-                    const name = selectedBin.org && selectedBin.org.includes('(제보)') 
-                        ? '의류수거함' 
+                    const name = selectedBin.org && selectedBin.org.includes('(제보)')
+                        ? '의류수거함'
                         : (selectedBin.org || '의류수거함');
                     const url = `https://map.kakao.com/link/to/${encodeURIComponent(name)},${selectedBin.lat},${selectedBin.lng}`;
                     window.open(url, '_blank');
@@ -986,6 +1088,15 @@ function MapUI({ kakaoApiKey }: { kakaoApiKey: string }) {
         session={session}
         profile={profile}
       />
+
+      {/* 에코 포인트 토스트 */}
+      {ecoToast && (
+        <EcoPointToast
+          points={ecoToast.points}
+          label={ecoToast.label}
+          onDone={() => setEcoToast(null)}
+        />
+      )}
 
       {/* 💰 하단 파트너 CTA (수거 업체 모집) */}
       {!session && (

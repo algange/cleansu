@@ -3,8 +3,11 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 
+import { useLocation } from 'react-router-dom';
 import MapUI from './components/MapUI';
 import SupportChat from './components/SupportChat';
+import Footer from './components/Footer';
+import ScrollToTop from './components/ScrollToTop';
 import RegionPage from './app/bins/RegionPage';
 
 // 가이드 (AdSense 핵심)
@@ -31,6 +34,7 @@ import QuizPage     from './app/quiz/QuizPage';         // 분리수거 퀴즈
 // 공동 수거
 import PoolListPage       from './app/pool/PoolListPage';
 import PoolAdvertiserPage from './app/pool/PoolAdvertiserPage';
+import RankingPage        from './app/ranking/RankingPage';
 
 // 파트너 & 관리자
 import LoginPage           from './app/login/page';
@@ -40,10 +44,30 @@ import AdminDashboard      from './app/admin/AdminDashboard';
 
 import './index.css';
 
+const IS_APP = import.meta.env.VITE_IS_APP === 'true';
+const NO_FOOTER_PATHS = IS_APP
+  ? ['/login']
+  : ['/login', '/admin'];
+
+function GlobalFooter() {
+  const { pathname } = useLocation();
+  const hide = NO_FOOTER_PATHS.includes(pathname);
+  if (hide) return null;
+  return (
+    <>
+      {/* 콘텐츠가 짧을 때 footer를 뷰포트 하단으로 밀어냄 */}
+      <div className="flex-1" />
+      <Footer />
+    </>
+  );
+}
+
 function App() {
   return (
     <HelmetProvider>
       <BrowserRouter>
+        <div className="flex flex-col min-h-screen">
+        <ScrollToTop />
         <Routes>          {/* 메인 지도 */}
           <Route path="/" element={<MapUI kakaoApiKey={import.meta.env.VITE_KAKAO_MAP_API_KEY || ''} />} />
 
@@ -70,17 +94,22 @@ function App() {
           {/* 공동 수거 */}
           <Route path="/pool"             element={<PoolListPage />} />
           <Route path="/pool/advertiser"  element={<PoolAdvertiserPage />} />
+          <Route path="/ranking"          element={<RankingPage />} />
 
           {/* 법적 */}
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/terms"   element={<Terms />} />
 
-          {/* 인증·파트너·관리자 */}
-          <Route path="/login"   element={<LoginPage />} />
-          <Route path="/partner" element={<AdvertiserSignupPage />} />
-          <Route path="/dashboard" element={<PartnerDashboard />} />
-          <Route path="/admin"   element={<AdminDashboard />} />
+          {/* 인증 */}
+          <Route path="/login" element={<LoginPage />} />
+
+          {/* 파트너·관리자 — 앱에서는 제외 */}
+          {!IS_APP && <Route path="/partner" element={<AdvertiserSignupPage />} />}
+          {!IS_APP && <Route path="/partner/dashboard" element={<PartnerDashboard />} />}
+          {!IS_APP && <Route path="/admin" element={<AdminDashboard />} />}
         </Routes>
+        <GlobalFooter />
+        </div>
       </BrowserRouter>
       {/* 모든 페이지에서 AI 챗봇 표시 */}
       <SupportChat />
